@@ -192,7 +192,7 @@ cd opc && PYTHONPATH=. uv run python scripts/recall_learnings.py \
 |-----------|-------------|---------|
 | `--query` | Search terms | Required |
 | `--k` | Number of results | 5 |
-| `--provider` | Embedding provider (local, openai, voyage) | local |
+| `--provider` | Embedding provider (local, openai, voyage, assetfeed) | local |
 | `--similarity-threshold` | Minimum similarity score (0.0-1.0) | 0.2 |
 | `--recency-weight` | Boost recent results (0.0-1.0) | 0.0 |
 | `--text-fallback` | Use text-only search (PostgreSQL) | False |
@@ -216,6 +216,13 @@ cd opc && PYTHONPATH=. uv run python scripts/recall_learnings.py \
 - Dimension: 1024
 - Requires: VOYAGE_API_KEY environment variable
 - Good for: Optimized retrieval performance
+
+**assetfeed**
+- Model: assetfeed/assetfeed-embed-v1
+- Dimension: 1024
+- Requires: ASSETFEED_API_KEY environment variable
+- Get a key at [assetfeed.com/api-keys](https://assetfeed.com/api-keys); see the [embeddings API docs](https://assetfeed.com/models/embeddings/api) and [pricing](https://assetfeed.com/pricing)
+- Free accounts get 100 credits a month. Requests paid for with free-plan credits may be stored for up to 24 months and used to train AssetFeed models ([inference data policy](https://assetfeed.com/inference-data-policy)).
 
 ### Hybrid RRF Mode
 
@@ -261,6 +268,7 @@ Extracts learnings from completed sessions and stores them automatically (if con
 # Embedding providers
 OPENAI_API_KEY=sk-...              # For OpenAI embeddings
 VOYAGE_API_KEY=...                 # For Voyage embeddings
+ASSETFEED_API_KEY=...              # For AssetFeed embeddings
 
 # Database
 DATABASE_URL=postgresql://...       # PostgreSQL connection (enables vector search)

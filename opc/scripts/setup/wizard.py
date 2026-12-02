@@ -389,8 +389,9 @@ async def prompt_embedding_config() -> dict[str, str]:
     console.print("    2. ollama - Use Ollama server (fast, recommended if you have Ollama)")
     console.print("    3. openai - OpenAI API (requires API key)")
     console.print("    4. voyage - Voyage AI API (requires API key)")
+    console.print("    5. assetfeed - AssetFeed API (requires API key, 1024 dimensions)")
 
-    provider = Prompt.ask("Embedding provider", choices=["local", "ollama", "openai", "voyage"], default="local")
+    provider = Prompt.ask("Embedding provider", choices=["local", "ollama", "openai", "voyage", "assetfeed"], default="local")
 
     config = {"provider": provider}
 
@@ -479,7 +480,7 @@ def generate_env_file(config: dict[str, Any], env_path: Path) -> None:
     embeddings = config.get("embeddings", {})
     if embeddings:
         provider = embeddings.get("provider", "local")
-        lines.append("# Embedding provider (local, ollama, openai, voyage)")
+        lines.append("# Embedding provider (local, ollama, openai, voyage, assetfeed)")
         lines.append(f"EMBEDDING_PROVIDER={provider}")
         if provider == "ollama":
             ollama_host = embeddings.get("host", "http://localhost:11434")

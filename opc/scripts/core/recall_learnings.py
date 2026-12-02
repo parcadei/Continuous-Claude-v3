@@ -19,6 +19,7 @@ Workflow:
 
 Environment:
     VOYAGE_API_KEY - For Voyage embeddings (optional)
+    ASSETFEED_API_KEY - For AssetFeed embeddings (optional)
     PostgreSQL with pgvector extension
 """
 
@@ -268,7 +269,7 @@ async def search_learnings_hybrid_rrf(
     # Generate query embedding
     embedder = EmbeddingService(provider=provider)
     try:
-        query_embedding = await embedder.embed(query)
+        query_embedding = await embedder.embed_query(query)
     finally:
         await embedder.aclose()
 
@@ -370,7 +371,7 @@ async def search_learnings_postgres(
     Args:
         query: Search query for semantic matching
         k: Number of results to return
-        provider: Embedding provider ("local" or "voyage")
+        provider: Embedding provider ("local", "voyage" or "assetfeed")
         text_fallback: If True, use text search when no embeddings exist
         similarity_threshold: Minimum similarity score (0.0-1.0) to include results
         recency_weight: Weight for recency boost (0.0-1.0). 0=no boost, 0.3=30% recency
@@ -398,7 +399,7 @@ async def search_learnings_postgres(
         # Vector similarity search
         embedder = EmbeddingService(provider=provider)
         try:
-            query_embedding = await embedder.embed(query)
+            query_embedding = await embedder.embed_query(query)
         finally:
             await embedder.aclose()
 
@@ -530,7 +531,7 @@ async def search_learnings(
     Args:
         query: Search query for semantic matching
         k: Number of results to return
-        provider: Embedding provider ("local" or "voyage") - PostgreSQL only
+        provider: Embedding provider ("local", "voyage" or "assetfeed") - PostgreSQL only
         text_fallback: If True, use text search when no embeddings exist
         similarity_threshold: Minimum similarity score (default 0.2 filters garbage)
         recency_weight: Weight for recency boost (0.0-1.0). 0=no boost, 0.3=30% recency
@@ -570,9 +571,9 @@ async def main() -> int:
     )
     parser.add_argument(
         "--provider",
-        choices=["local", "voyage"],
-        default="local",
-        help="Embedding provider (default: local)",
+        choices=["local", "voyage", "assetfeed"],
+        default=os.environ.get("EMBEDDING_PROVIDER", "local"),
+        help="Embedding provider (default: $EMBEDDING_PROVIDER, else local)",
     )
     parser.add_argument(
         "--json",
