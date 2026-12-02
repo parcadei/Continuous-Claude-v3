@@ -334,6 +334,116 @@ class VoyageEmbeddingProvider(EmbeddingProvider):
         return self._dimension
 
 
+class AssetFeedEmbeddingProvider(EmbeddingProvider):
+    """AssetFeed embedding provider.
+
+    Uses the assetfeed/assetfeed-embed-v1 model (1024 dim, matching the archival
+    memory schema). Requires ASSETFEED_API_KEY environment variable.
+    """
+
+    MODEL = "assetfeed/assetfeed-embed-v1"
+    DIMENSION = 1024
+    API_URL = "https://api.assetfeed.com/api/v1/models/embeddings"
+    MAX_BATCH_SIZE = 64  # API limit per request
+    DEFAULT_MAX_RETRIES = 3
+    RETRY_DELAY = 0.5
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        max_batch_size: int = MAX_BATCH_SIZE,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+    ):
+        """Initialize AssetFeed embedding provider.
+
+        Args:
+            api_key: AssetFeed API key (defaults to ASSETFEED_API_KEY env var)
+            max_batch_size: Maximum texts per API call (capped at 64)
+            max_retries: Maximum retry attempts for transient errors
+        """
+        self.api_key = api_key or os.environ.get("ASSETFEED_API_KEY")
+        if not self.api_key:
+            raise ValueError("ASSETFEED_API_KEY environment variable required")
+
+        self.max_batch_size = min(max_batch_size, self.MAX_BATCH_SIZE)
+        self.max_retries = max_retries
+        self._client = httpx.AsyncClient(timeout=30.0)
+
+    async def aclose(self) -> None:
+        """Close the persistent HTTP client."""
+        await self._client.aclose()
+
+    async def __aenter__(self) -> AssetFeedEmbeddingProvider:
+        """Enter async context manager."""
+        return self
+
+    async def __aexit__(self, *args) -> None:
+        """Exit async context manager and close client."""
+        await self.aclose()
+
+    async def embed(self, text: str) -> list[float]:
+        """Generate embedding for a single text."""
+        embeddings = await self._call_api([text])
+        return embeddings[0]
+
+    async def embed_batch(self, texts: list[str]) -> list[list[float]]:
+        """Generate embeddings for multiple texts."""
+        if not texts:
+            return []
+
+        all_embeddings: list[list[float]] = []
+
+        for i in range(0, len(texts), self.max_batch_size):
+            chunk = texts[i : i + self.max_batch_size]
+            all_embeddings.extend(await self._call_api(chunk))
+
+        return all_embeddings
+
+    async def _call_api(self, texts: list[str]) -> list[list[float]]:
+        """Call the AssetFeed embeddings API with retry logic."""
+        last_error: Exception | None = None
+        last_response_text: str | None = None
+
+        for attempt in range(self.max_retries):
+            try:
+                response = await self._client.post(
+                    self.API_URL,
+                    headers={
+                        "Authorization": f"Bearer {self.api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": self.MODEL,
+                        "input": texts,
+                        "dimensions": self.DIMENSION,
+                        "input_type": "document",
+                    },
+                )
+                last_response_text = response.text
+                response.raise_for_status()
+                data = response.json()
+
+                # Sort by index to preserve order
+                sorted_data = sorted(data["data"], key=lambda x: x.get("index", 0))
+                return [item["embedding"] for item in sorted_data]
+
+            except Exception as e:
+                last_error = e
+                if attempt < self.max_retries - 1:
+                    await asyncio.sleep(self.RETRY_DELAY * (attempt + 1))
+
+        error_msg = f"AssetFeed API call failed after {self.max_retries} attempts.\n"
+        error_msg += f"Last error: {type(last_error).__name__}: {str(last_error)}\n"
+        if last_response_text:
+            error_msg += f"Response body: {last_response_text[:500]}"
+        raise EmbeddingError(error_msg)
+
+    @property
+    def dimension(self) -> int:
+        """Return model dimension."""
+        return self.DIMENSION
+
+
 class LocalEmbeddingProvider(EmbeddingProvider):
     """Local embedding provider using sentence-transformers.
 
@@ -579,7 +689,7 @@ class EmbeddingService:
         """Initialize embedding service.
 
         Args:
-            provider: Provider name ("openai", "mock", "voyage", or model name like "voyage-3")
+            provider: Provider name ("openai", "mock", "voyage", "assetfeed", or model name like "voyage-3")
             cache_enabled: Enable content-based caching (default True)
             dimension: Override dimension (only for mock provider)
             max_batch_size: Maximum texts per batch API call
@@ -613,6 +723,11 @@ class EmbeddingService:
             # Allow provider="voyage-3" shorthand
             self._provider = VoyageEmbeddingProvider(
                 model=provider,
+                max_batch_size=max_batch_size,
+                max_retries=max_retries,
+            )
+        elif provider == "assetfeed":
+            self._provider = AssetFeedEmbeddingProvider(
                 max_batch_size=max_batch_size,
                 max_retries=max_retries,
             )
