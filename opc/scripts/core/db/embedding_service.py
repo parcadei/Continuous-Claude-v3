@@ -399,7 +399,13 @@ class AssetFeedEmbeddingProvider(EmbeddingProvider):
 
         return all_embeddings
 
-    async def _call_api(self, texts: list[str]) -> list[list[float]]:
+    async def embed_query(self, text: str) -> list[float]:
+        """Embed a search query (input_type "query"); stored texts use "document"."""
+        return (await self._call_api([text], input_type="query"))[0]
+
+    async def _call_api(
+        self, texts: list[str], input_type: str = "document"
+    ) -> list[list[float]]:
         """Call the AssetFeed embeddings API with retry logic."""
         last_error: Exception | None = None
         last_response_text: str | None = None
@@ -416,7 +422,7 @@ class AssetFeedEmbeddingProvider(EmbeddingProvider):
                         "model": self.MODEL,
                         "input": texts,
                         "dimensions": self.DIMENSION,
-                        "input_type": "document",
+                        "input_type": input_type,
                     },
                 )
                 last_response_text = response.text
@@ -764,6 +770,13 @@ class EmbeddingService:
                 self._cache[self._cache_key(text)] = embedding
 
         return embedding
+
+    async def embed_query(self, text: str) -> list[float]:
+        """Embed a search query; providers without a query mode fall back to embed()."""
+        query_fn = getattr(self._provider, "embed_query", None)
+        if query_fn is None:
+            return await self.embed(text)
+        return await query_fn(text)
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for multiple texts.

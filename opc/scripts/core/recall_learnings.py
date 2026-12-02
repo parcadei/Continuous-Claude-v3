@@ -269,7 +269,7 @@ async def search_learnings_hybrid_rrf(
     # Generate query embedding
     embedder = EmbeddingService(provider=provider)
     try:
-        query_embedding = await embedder.embed(query)
+        query_embedding = await embedder.embed_query(query)
     finally:
         await embedder.aclose()
 
@@ -399,7 +399,7 @@ async def search_learnings_postgres(
         # Vector similarity search
         embedder = EmbeddingService(provider=provider)
         try:
-            query_embedding = await embedder.embed(query)
+            query_embedding = await embedder.embed_query(query)
         finally:
             await embedder.aclose()
 
@@ -572,8 +572,8 @@ async def main() -> int:
     parser.add_argument(
         "--provider",
         choices=["local", "voyage", "assetfeed"],
-        default="local",
-        help="Embedding provider (default: local)",
+        default=os.environ.get("EMBEDDING_PROVIDER", "local"),
+        help="Embedding provider (default: $EMBEDDING_PROVIDER, else local)",
     )
     parser.add_argument(
         "--json",
