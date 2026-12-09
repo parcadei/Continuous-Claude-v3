@@ -18,6 +18,14 @@
       },
       "disabled": true
     },
+    "floo": {
+      "type": "http",
+      "url": "https://api.getfloo.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${FLOO_KEY}"
+      },
+      "disabled": true
+    },
     "firecrawl": {
       "type": "stdio",
       "command": "npx",
