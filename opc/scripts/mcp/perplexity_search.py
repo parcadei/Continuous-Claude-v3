@@ -128,7 +128,11 @@ async def chat_query(query: str, model: str = "sonar") -> dict:
     if not api_key:
         return {"error": "PERPLEXITY_API_KEY not found in environment or ~/.claude/.env"}
 
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "X-Pplx-Integration": "continuous-claude-v3",
+    }
 
     payload = {"model": model, "messages": [{"role": "user", "content": query}]}
 
@@ -176,7 +180,11 @@ async def search_query(
     if not api_key:
         return {"error": "PERPLEXITY_API_KEY not found in environment or ~/.claude/.env"}
 
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "X-Pplx-Integration": "continuous-claude-v3",
+    }
 
     payload = {
         "query": query,
